@@ -1,19 +1,23 @@
-%define	translations_version	6.4.2
+#
+# Conditional build:
+%bcond_without	systemd		# systemd logind support
+
+%define	translations_version	6.6.2
 %define	cinnamon_desktop_ver	4.8.0
 
 Summary:	Collection of Cinnamon settings plugins
 Summary(pl.UTF-8):	Zbiór wtyczek do ustawień środowiska Cinnamon
 Name:		cinnamon-settings-daemon
-Version:	6.4.3
+Version:	6.6.3
 Release:	1
 License:	GPL v2+
 Group:		Applications
 #Source0Download: https://github.com/linuxmint/cinnamon-settings-daemon/tags
 Source0:	https://github.com/linuxmint/cinnamon-settings-daemon/archive/%{version}/%{name}-%{version}.tar.gz
-# Source0-md5:	2496aecb26e6b9a2daa6c467c31e7572
+# Source0-md5:	16ff80afe833af3fc744ea0a8816f063
 #Source1Download: https://github.com/linuxmint/cinnamon-translations/tags
 Source1:	https://github.com/linuxmint/cinnamon-translations/archive/%{translations_version}/cinnamon-translations-%{translations_version}.tar.gz
-# Source1-md5:	2a92606a2dcdc696889f08edd12f6bb6
+# Source1-md5:	56b012e29677ac11d2f208caed30c8d6
 URL:		https://github.com/linuxmint/cinnamon-settings-daemon
 BuildRequires:	cinnamon-desktop-devel >= %{cinnamon_desktop_ver}
 BuildRequires:	colord-devel >= 0.1.27
@@ -39,9 +43,10 @@ BuildRequires:	pkgconfig
 BuildRequires:	polkit-devel >= 0.97
 BuildRequires:	pulseaudio-devel >= 0.9.16
 BuildRequires:	rpmbuild(macros) >= 2.042
-BuildRequires:	systemd-devel >= 1:209
+# or elogind (but as configure time fallback, not switch)
+%{?with_systemd:BuildRequires:	systemd-devel >= 1:209}
 BuildRequires:	udev-glib-devel
-BuildRequires:	upower-devel >= 0.9.11
+BuildRequires:	upower-devel >= 0.99.11
 BuildRequires:	xorg-lib-libX11-devel
 BuildRequires:	xorg-lib-libXext-devel
 BuildRequires:	xorg-lib-libXfixes-devel
@@ -73,7 +78,9 @@ Requires:	nss >= 3.11.2
 Requires:	polkit >= 0.97
 Requires:	pulseaudio-libs >= 0.9.16
 Requires:	systemd-libs >= 1:209
-Requires:	upower >= 0.9.11
+Requires:	tzdata-zoneinfo
+Requires:	upower >= 0.99.11
+Obsoletes:	cinnamon-settings-daemon-devel < 6.6
 BuildRoot:	%{tmpdir}/%{name}-%{version}-root-%(id -u -n)
 
 %description
@@ -84,25 +91,13 @@ when you log in.
 Zbiór wtyczek do ustawień środowiska Cinnamon, uruchamianych przez
 cinnamon-session przy logowaniu.
 
-%package devel
-Summary:	Development files for Cinnamon settings daemon
-Summary(pl.UTF-8):	Pliki programistyczne demona ustawień środowiska Cinnamon
-Group:		Development/Libraries
-Requires:	glib2-devel >= 1:2.40.0
-# doesn't require base
-
-%description devel
-Development files for Cinnamon settings daemon.
-
-%description devel -l pl.UTF-8
-Pliki programistyczne demona ustawień środowiska Cinnamon.
-
 %prep
 %setup -q -a1
 
 %build
 %meson \
-	--default-library=shared
+	%{?with_systemd:-Duse_logind=enabled} \
+	-Duse_polkit=enabled
 
 %meson_build
 
@@ -115,6 +110,8 @@ rm -rf $RPM_BUILD_ROOT
 
 # example script, packaged as %doc
 %{__rm} $RPM_BUILD_ROOT%{_datadir}/cinnamon-settings-daemon-3.0/input-device-example.sh
+# not exported
+%{__rm} $RPM_BUILD_ROOT%{_libdir}/cinnamon-settings-daemon-3.0/libcsd.a
 
 cd cinnamon-translations-%{translations_version}
 for f in usr/share/locale/*/LC_MESSAGES/%{name}.mo ; do
@@ -133,26 +130,27 @@ rm -rf $RPM_BUILD_ROOT
 %files -f %{name}.lang
 %defattr(644,root,root,755)
 %doc AUTHORS README.rst debian/changelog plugins/common/input-device-example.sh
-%attr(755,root,root) %{_bindir}/csd-a11y-settings
-%attr(755,root,root) %{_bindir}/csd-automount
-%attr(755,root,root) %{_bindir}/csd-background
-%attr(755,root,root) %{_bindir}/csd-backlight-helper
-%attr(755,root,root) %{_bindir}/csd-clipboard
-%attr(755,root,root) %{_bindir}/csd-color
-%attr(755,root,root) %{_bindir}/csd-datetime-mechanism
-%attr(755,root,root) %{_bindir}/csd-housekeeping
-%attr(755,root,root) %{_bindir}/csd-input-helper
-%attr(755,root,root) %{_bindir}/csd-keyboard
-%attr(755,root,root) %{_bindir}/csd-media-keys
-%attr(755,root,root) %{_bindir}/csd-power
-%attr(755,root,root) %{_bindir}/csd-print-notifications
-%attr(755,root,root) %{_bindir}/csd-printer
-%attr(755,root,root) %{_bindir}/csd-screensaver-proxy
-%attr(755,root,root) %{_bindir}/csd-settings-remap
-%attr(755,root,root) %{_bindir}/csd-smartcard
-%attr(755,root,root) %{_bindir}/csd-xsettings
+# symlinks to binaries in libexecdir
+%{_bindir}/csd-a11y-settings
+%{_bindir}/csd-automount
+%{_bindir}/csd-background
+%{_bindir}/csd-backlight-helper
+%{_bindir}/csd-clipboard
+%{_bindir}/csd-color
+%{_bindir}/csd-datetime-mechanism
+%{_bindir}/csd-housekeeping
+%{_bindir}/csd-input-helper
+%{_bindir}/csd-keyboard
+%{_bindir}/csd-media-keys
+%{_bindir}/csd-power
+%{_bindir}/csd-print-notifications
+%{_bindir}/csd-printer
+%{_bindir}/csd-screensaver-proxy
+%{_bindir}/csd-settings-remap
+%{_bindir}/csd-smartcard
+%{_bindir}/csd-xsettings
 %ifnarch s390 s390x
-%attr(755,root,root) %{_bindir}/csd-wacom
+%{_bindir}/csd-wacom
 %endif
 %attr(755,root,root) %{_libexecdir}/csd-a11y-settings
 %attr(755,root,root) %{_libexecdir}/csd-automount
@@ -178,30 +176,29 @@ rm -rf $RPM_BUILD_ROOT
 %attr(755,root,root) %{_libexecdir}/csd-wacom-oled-helper
 %endif
 %dir %{_libdir}/cinnamon-settings-daemon
-%attr(755,root,root) %{_libdir}/cinnamon-settings-daemon/csd-a11y-settings
-%attr(755,root,root) %{_libdir}/cinnamon-settings-daemon/csd-automount
-%attr(755,root,root) %{_libdir}/cinnamon-settings-daemon/csd-background
-%attr(755,root,root) %{_libdir}/cinnamon-settings-daemon/csd-backlight-helper
-%attr(755,root,root) %{_libdir}/cinnamon-settings-daemon/csd-clipboard
-%attr(755,root,root) %{_libdir}/cinnamon-settings-daemon/csd-color
-%attr(755,root,root) %{_libdir}/cinnamon-settings-daemon/csd-datetime-mechanism
-%attr(755,root,root) %{_libdir}/cinnamon-settings-daemon/csd-housekeeping
-%attr(755,root,root) %{_libdir}/cinnamon-settings-daemon/csd-input-helper
-%attr(755,root,root) %{_libdir}/cinnamon-settings-daemon/csd-keyboard
-%attr(755,root,root) %{_libdir}/cinnamon-settings-daemon/csd-media-keys
-%attr(755,root,root) %{_libdir}/cinnamon-settings-daemon/csd-power
-%attr(755,root,root) %{_libdir}/cinnamon-settings-daemon/csd-print-notifications
-%attr(755,root,root) %{_libdir}/cinnamon-settings-daemon/csd-printer
-%attr(755,root,root) %{_libdir}/cinnamon-settings-daemon/csd-screensaver-proxy
-%attr(755,root,root) %{_libdir}/cinnamon-settings-daemon/csd-settings-remap
-%attr(755,root,root) %{_libdir}/cinnamon-settings-daemon/csd-smartcard
-%attr(755,root,root) %{_libdir}/cinnamon-settings-daemon/csd-xsettings
+# symlinks to actual binaries in parent dir
+%{_libdir}/cinnamon-settings-daemon/csd-a11y-settings
+%{_libdir}/cinnamon-settings-daemon/csd-automount
+%{_libdir}/cinnamon-settings-daemon/csd-background
+%{_libdir}/cinnamon-settings-daemon/csd-backlight-helper
+%{_libdir}/cinnamon-settings-daemon/csd-clipboard
+%{_libdir}/cinnamon-settings-daemon/csd-color
+%{_libdir}/cinnamon-settings-daemon/csd-datetime-mechanism
+%{_libdir}/cinnamon-settings-daemon/csd-housekeeping
+%{_libdir}/cinnamon-settings-daemon/csd-input-helper
+%{_libdir}/cinnamon-settings-daemon/csd-keyboard
+%{_libdir}/cinnamon-settings-daemon/csd-media-keys
+%{_libdir}/cinnamon-settings-daemon/csd-power
+%{_libdir}/cinnamon-settings-daemon/csd-print-notifications
+%{_libdir}/cinnamon-settings-daemon/csd-printer
+%{_libdir}/cinnamon-settings-daemon/csd-screensaver-proxy
+%{_libdir}/cinnamon-settings-daemon/csd-settings-remap
+%{_libdir}/cinnamon-settings-daemon/csd-smartcard
+%{_libdir}/cinnamon-settings-daemon/csd-xsettings
 %ifnarch s390 s390x
-%attr(755,root,root) %{_libdir}/cinnamon-settings-daemon/csd-wacom
+%{_libdir}/cinnamon-settings-daemon/csd-wacom
 %endif
 
-%dir %{_libdir}/cinnamon-settings-daemon-3.0
-%attr(755,root,root) %{_libdir}/cinnamon-settings-daemon-3.0/libcsd.so
 %{_sysconfdir}/xdg/autostart/cinnamon-settings-daemon-a11y-settings.desktop
 %{_sysconfdir}/xdg/autostart/cinnamon-settings-daemon-automount.desktop
 %{_sysconfdir}/xdg/autostart/cinnamon-settings-daemon-background.desktop
@@ -217,7 +214,6 @@ rm -rf $RPM_BUILD_ROOT
 %{_sysconfdir}/xdg/autostart/cinnamon-settings-daemon-smartcard.desktop
 %{_sysconfdir}/xdg/autostart/cinnamon-settings-daemon-wacom.desktop
 %{_sysconfdir}/xdg/autostart/cinnamon-settings-daemon-xsettings.desktop
-%{_datadir}/cinnamon-settings-daemon
 %{_datadir}/dbus-1/system-services/org.cinnamon.SettingsDaemon.DateTimeMechanism.service
 %{_datadir}/dbus-1/system.d/org.cinnamon.SettingsDaemon.DateTimeMechanism.conf
 %{_datadir}/glib-2.0/schemas/org.cinnamon.settings-daemon.enums.xml
@@ -227,8 +223,3 @@ rm -rf $RPM_BUILD_ROOT
 %{_desktopdir}/csd-automount.desktop
 %{_iconsdir}/hicolor/*x*/apps/csd-*.png
 %{_iconsdir}/hicolor/scalable/apps/csd-*.svg
-
-%files devel
-%defattr(644,root,root,755)
-%{_includedir}/cinnamon-settings-daemon-3.0
-%{_pkgconfigdir}/cinnamon-settings-daemon.pc
