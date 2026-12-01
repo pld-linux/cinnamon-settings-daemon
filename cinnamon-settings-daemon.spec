@@ -2,22 +2,22 @@
 # Conditional build:
 %bcond_without	systemd		# systemd logind support
 
-%define	translations_version	6.6.2
+%define	translations_version	6.8.2
 %define	cinnamon_desktop_ver	4.8.0
 
 Summary:	Collection of Cinnamon settings plugins
 Summary(pl.UTF-8):	Zbiór wtyczek do ustawień środowiska Cinnamon
 Name:		cinnamon-settings-daemon
-Version:	6.6.3
+Version:	6.8.2
 Release:	1
 License:	GPL v2+
 Group:		Applications
 #Source0Download: https://github.com/linuxmint/cinnamon-settings-daemon/tags
 Source0:	https://github.com/linuxmint/cinnamon-settings-daemon/archive/%{version}/%{name}-%{version}.tar.gz
-# Source0-md5:	16ff80afe833af3fc744ea0a8816f063
+# Source0-md5:	7d3b1235962285fbc45627467113c579
 #Source1Download: https://github.com/linuxmint/cinnamon-translations/tags
 Source1:	https://github.com/linuxmint/cinnamon-translations/archive/%{translations_version}/cinnamon-translations-%{translations_version}.tar.gz
-# Source1-md5:	56b012e29677ac11d2f208caed30c8d6
+# Source1-md5:	c9e8d97a5e2a6c37e085873d79a87fbe
 URL:		https://github.com/linuxmint/cinnamon-settings-daemon
 BuildRequires:	cinnamon-desktop-devel >= %{cinnamon_desktop_ver}
 BuildRequires:	colord-devel >= 0.1.27
@@ -25,15 +25,12 @@ BuildRequires:	cups-devel >= 1.4
 BuildRequires:	dbus-devel >= 1.1.2
 BuildRequires:	fontconfig-devel
 BuildRequires:	gettext-tools
-BuildRequires:	glib2-devel >= 1:2.40.0
+BuildRequires:	glib2-devel >= 1:2.64.0
 BuildRequires:	gtk+3-devel >= 3.14.0
 BuildRequires:	lcms2-devel >= 2.2
 BuildRequires:	libcanberra-gtk3-devel
-BuildRequires:	libgnomekbd-devel >= 3.6.0
-BuildRequires:	libnma-devel
 BuildRequires:	libnotify-devel >= 0.7.3
 BuildRequires:	librsvg-devel >= 2.36.2
-BuildRequires:	libxklavier-devel >= 5.0
 BuildRequires:	libxslt-progs
 BuildRequires:	meson >= 0.56.0
 BuildRequires:	ninja >= 1.5
@@ -42,6 +39,7 @@ BuildRequires:	pango-devel >= 1:1.20.0
 BuildRequires:	pkgconfig
 BuildRequires:	polkit-devel >= 0.97
 BuildRequires:	pulseaudio-devel >= 0.9.16
+BuildRequires:	python3 >= 1:3
 BuildRequires:	rpmbuild(macros) >= 2.042
 # or elogind (but as configure time fallback, not switch)
 %{?with_systemd:BuildRequires:	systemd-devel >= 1:209}
@@ -49,35 +47,30 @@ BuildRequires:	udev-glib-devel
 BuildRequires:	upower-devel >= 0.99.11
 BuildRequires:	xorg-lib-libX11-devel
 BuildRequires:	xorg-lib-libXext-devel
-BuildRequires:	xorg-lib-libXfixes-devel
 BuildRequires:	xorg-lib-libXi-devel
-BuildRequires:	xorg-lib-libXtst-devel
-BuildRequires:	xorg-proto-kbproto-devel
 %ifnarch s390 s390x
 BuildRequires:	libwacom-devel >= 0.7
 BuildRequires:	xorg-driver-input-wacom-devel
 %endif
 # add hard cinnamon-desktop required version due logind schema
-Requires:	cinnamon-desktop >= %{cinnamon_desktop_ver}
+Requires:	cinnamon-desktop%{?_isa} >= %{cinnamon_desktop_ver}
 Requires:	colord >= 0.1.27
-Requires:	cups-lib >= 1.4
+Requires:	cups-lib%{?_isa} >= 1.4
 Requires:	dbus >= 1.1.2
-Requires:	glib2 >= 1:2.40.0
-Requires:	gtk+3 >= 3.14.0
+Requires:	glib2%{?_isa} >= 1:2.64.0
+Requires:	gtk+3%{?_isa} >= 3.14.0
 Requires:	ibus
 Requires:	iio-sensor-proxy
-Requires:	lcms2 >= 2.2
-Requires:	libgnomekbd >= 3.6.0
+Requires:	lcms2%{?_isa} >= 2.2
 %ifnarch s390 s390x
-Requires:	libwacom >= 0.7
+Requires:	libwacom%{?_isa} >= 0.7
 %endif
-Requires:	libnotify >= 0.7.3
-Requires:	librsvg >= 2.36.2
-Requires:	libxklavier >= 5.0
-Requires:	nss >= 3.11.2
+Requires:	libnotify%{?_isa} >= 0.7.3
+Requires:	librsvg%{?_isa} >= 2.36.2
+Requires:	nss%{?_isa} >= 3.11.2
 Requires:	polkit >= 0.97
-Requires:	pulseaudio-libs >= 0.9.16
-Requires:	systemd-libs >= 1:209
+Requires:	pulseaudio-libs%{?_isa} >= 0.9.16
+Requires:	systemd-libs%{?_isa} >= 1:209
 Requires:	tzdata-zoneinfo
 Requires:	upower >= 0.99.11
 Obsoletes:	cinnamon-settings-daemon-devel < 6.6
@@ -110,12 +103,10 @@ rm -rf $RPM_BUILD_ROOT
 
 # example script, packaged as %doc
 %{__rm} $RPM_BUILD_ROOT%{_datadir}/cinnamon-settings-daemon-3.0/input-device-example.sh
-# not exported
-%{__rm} $RPM_BUILD_ROOT%{_libdir}/cinnamon-settings-daemon-3.0/libcsd.a
 
 cd cinnamon-translations-%{translations_version}
 for f in usr/share/locale/*/LC_MESSAGES/%{name}.mo ; do
-	install -D "$f" "$RPM_BUILD_ROOT/$f"
+	install -Dp "$f" "$RPM_BUILD_ROOT/$f"
 done
 cd ..
 
@@ -133,8 +124,6 @@ rm -rf $RPM_BUILD_ROOT
 # symlinks to binaries in libexecdir
 %{_bindir}/csd-a11y-settings
 %{_bindir}/csd-automount
-%{_bindir}/csd-background
-%{_bindir}/csd-backlight-helper
 %{_bindir}/csd-clipboard
 %{_bindir}/csd-color
 %{_bindir}/csd-datetime-mechanism
@@ -154,8 +143,6 @@ rm -rf $RPM_BUILD_ROOT
 %endif
 %attr(755,root,root) %{_libexecdir}/csd-a11y-settings
 %attr(755,root,root) %{_libexecdir}/csd-automount
-%attr(755,root,root) %{_libexecdir}/csd-background
-%attr(755,root,root) %{_libexecdir}/csd-backlight-helper
 %attr(755,root,root) %{_libexecdir}/csd-clipboard
 %attr(755,root,root) %{_libexecdir}/csd-color
 %attr(755,root,root) %{_libexecdir}/csd-datetime-mechanism
@@ -176,11 +163,9 @@ rm -rf $RPM_BUILD_ROOT
 %attr(755,root,root) %{_libexecdir}/csd-wacom-oled-helper
 %endif
 %dir %{_libdir}/cinnamon-settings-daemon
-# symlinks to actual binaries in parent dir
+# symlinks to actual binaries in libexec dir
 %{_libdir}/cinnamon-settings-daemon/csd-a11y-settings
 %{_libdir}/cinnamon-settings-daemon/csd-automount
-%{_libdir}/cinnamon-settings-daemon/csd-background
-%{_libdir}/cinnamon-settings-daemon/csd-backlight-helper
 %{_libdir}/cinnamon-settings-daemon/csd-clipboard
 %{_libdir}/cinnamon-settings-daemon/csd-color
 %{_libdir}/cinnamon-settings-daemon/csd-datetime-mechanism
@@ -200,8 +185,6 @@ rm -rf $RPM_BUILD_ROOT
 %endif
 
 %{_sysconfdir}/xdg/autostart/cinnamon-settings-daemon-a11y-settings.desktop
-%{_sysconfdir}/xdg/autostart/cinnamon-settings-daemon-automount.desktop
-%{_sysconfdir}/xdg/autostart/cinnamon-settings-daemon-background.desktop
 %{_sysconfdir}/xdg/autostart/cinnamon-settings-daemon-clipboard.desktop
 %{_sysconfdir}/xdg/autostart/cinnamon-settings-daemon-color.desktop
 %{_sysconfdir}/xdg/autostart/cinnamon-settings-daemon-housekeeping.desktop
@@ -220,6 +203,5 @@ rm -rf $RPM_BUILD_ROOT
 %{_datadir}/glib-2.0/schemas/org.cinnamon.settings-daemon.*.gschema.xml
 %{_datadir}/polkit-1/actions/org.cinnamon.settings-daemon.plugins.*.policy
 %{_datadir}/polkit-1/actions/org.cinnamon.settingsdaemon.datetimemechanism.policy
-%{_desktopdir}/csd-automount.desktop
 %{_iconsdir}/hicolor/*x*/apps/csd-*.png
 %{_iconsdir}/hicolor/scalable/apps/csd-*.svg
